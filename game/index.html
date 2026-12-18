@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMBERFALL — a duelling card game</title>
+<style>
+  :root{
+    --ink:#f3e9d7; --dim:#b8a888; --gold:#e8b34b; --ember:#ff7a3c; --blood:#e5484d;
+    --teal:#4fd1c5; --violet:#b18cff; --panel:rgba(24,18,28,.82); --line:rgba(232,179,75,.35);
+  }
+  *{box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none;}
+  html,body{height:100%; overflow:hidden; background:#0d0a12; color:var(--ink);
+    font-family:Georgia,'Times New Roman',serif;}
+  #embers{position:fixed; inset:0; width:100%; height:100%;}
+  #stage{position:fixed; inset:0; display:flex; flex-direction:column;
+    background:radial-gradient(1100px 620px at 50% 38%, rgba(120,52,30,.38), transparent 65%),
+               radial-gradient(800px 500px at 50% 115%, rgba(60,30,90,.45), transparent 60%);}
+  /* ---------- top bar ---------- */
+  #topbar{display:flex; justify-content:space-between; align-items:center; padding:10px 22px 4px;}
+  #brand{font-size:15px; letter-spacing:.42em; color:var(--gold); font-weight:bold;}
+  #brand small{display:block; letter-spacing:.18em; font-size:9px; color:var(--dim); margin-top:2px;}
+  #topright{display:flex; gap:18px; align-items:center; font-size:13px; color:var(--dim);}
+  #topright b{color:var(--ink); font-size:16px;}
+  .iconbtn{background:var(--panel); border:1px solid var(--line); color:var(--ink);
+    border-radius:8px; padding:5px 11px; cursor:pointer; font-family:inherit; font-size:13px;}
+  .iconbtn:hover{border-color:var(--gold); color:var(--gold);}
+  /* ---------- fighters ---------- */
+  #arena{flex:1; display:flex; flex-direction:column; justify-content:space-between;
+    padding:2px 26px 0; min-height:0;}
+  .fighter{display:flex; align-items:center; gap:18px;}
+  .fighter.enemy{justify-content:flex-start;}
+  .fighter.hero{justify-content:flex-end;}
+  .portrait{width:104px; height:104px; border-radius:50%; flex:none; position:relative;
+    display:flex; align-items:center; justify-content:center; font-size:52px;
+    border:3px solid var(--line); box-shadow:0 0 34px rgba(0,0,0,.7), inset 0 0 26px rgba(0,0,0,.55);}
+  .enemy .portrait{background:radial-gradient(circle at 38% 30%, #6e2b2b, #2a1016 72%);}
+  .hero .portrait{background:radial-gradient(circle at 38% 30%, #2b4a6e, #101a2a 72%);}
+  .portrait.hurt{animation:shake .38s;}
+  .portrait.lunge{animation:lunge .38s;}
+  .hero .portrait.lunge{animation:lungeL .38s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px) rotate(-2deg)}
+    55%{transform:translateX(6px) rotate(2deg)}80%{transform:translateX(-3px)}}
+  @keyframes lunge{0%,100%{transform:translateX(0)}45%{transform:translateX(26px) scale(1.06)}}
+  @keyframes lungeL{0%,100%{transform:translateX(0)}45%{transform:translateX(-26px) scale(1.06)}}
+  .finfo{min-width:270px;}
+  .fname{font-size:21px; letter-spacing:.14em; font-weight:bold;}
+  .ftitle{font-size:11px; letter-spacing:.3em; color:var(--dim); text-transform:uppercase; margin:1px 0 7px;}
+  .hpbar{width:290px; height:17px; border:1px solid var(--line); border-radius:9px;
+    background:rgba(0,0,0,.55); overflow:hidden; position:relative;}
+  .hpfill{height:100%; transition:width .55s cubic-bezier(.2,.9,.3,1);
+    background:linear-gradient(90deg,#b91c2e,#e5484d 55%,#ff8a5c);}
+  .hero .hpfill{background:linear-gradient(90deg,#1d7a6e,#4fd1c5 60%,#a7f3ea);}
+  .hptext{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:11.5px; font-weight:bold; letter-spacing:.12em; text-shadow:0 1px 3px #000;}
+  .statusrow{display:flex; gap:7px; margin-top:7px; min-height:24px; flex-wrap:wrap;}
+  .chip{background:var(--panel); border:1px solid var(--line); border-radius:20px;
+    padding:2px 10px; font-size:12px; letter-spacing:.05em;}
+  .chip.block{color:#9fd8ff; border-color:rgba(120,190,255,.5);}
+  .chip.burn{color:#ffb08a; border-color:rgba(255,122,60,.55);}
+  .chip.venom{color:#b7f0a0; border-color:rgba(140,230,110,.5);}
+  .chip.str{color:var(--gold);}
+  #intent{margin-left:8px; background:linear-gradient(160deg,rgba(90,26,26,.9),rgba(40,14,20,.9));
+    border:1px solid rgba(255,122,60,.6); border-radius:12px; padding:8px 14px; max-width:300px;}
+  #intent .ilabel{font-size:9.5px; letter-spacing:.32em; color:#ffb08a;}
+  #intent .itext{font-size:15.5px; margin-top:2px; line-height:1.35;}
+  #enemyhand{display:flex; gap:5px; margin-left:auto; align-items:center;}
+  .cardback{width:34px; height:50px; border-radius:5px; border:1.5px solid var(--line);
+    background:repeating-linear-gradient(45deg,#3a1f3f 0 5px,#2a1530 5px 10px);
+    box-shadow:0 3px 8px rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center;
+    color:var(--gold); font-size:15px;}
+  #midline{display:flex; align-items:center; gap:16px; padding:2px 6px;}
+  #midline .rule{flex:1; height:1px; background:linear-gradient(90deg,transparent,var(--line),transparent);}
+  #turnlabel{font-size:12px; letter-spacing:.34em; color:var(--dim); text-transform:uppercase;}
+  #log{height:44px; text-align:center; font-size:15.5px; font-style:italic; color:#e6d5b3;
+    padding:2px 60px; line-height:1.4; text-shadow:0 1px 4px #000;}
+  /* ---------- hand ---------- */
+  #handzone{padding:0 18px 14px;}
+  #controls{display:flex; justify-content:space-between; align-items:center; padding:0 6px 6px;}
+  #energy{display:flex; align-items:center; gap:8px; font-size:14px; letter-spacing:.14em;}
+  #orbs{display:flex; gap:6px; align-items:center;}
+  .orb{display:block; flex:none;}
+  .orb{width:21px; height:21px; border-radius:50%; border:2px solid var(--gold);
+    background:radial-gradient(circle at 35% 30%,#ffe9a8,#e8b34b 55%,#8a5d10);
+    box-shadow:0 0 12px rgba(232,179,75,.75);}
+  .orb.spent{background:rgba(0,0,0,.5); box-shadow:none; border-color:rgba(232,179,75,.3);}
+  #piles{display:flex; gap:16px; font-size:13px; color:var(--dim); letter-spacing:.08em;}
+  #piles b{color:var(--ink);}
+  #endturn{background:linear-gradient(160deg,#a33d14,#6e2408); color:#ffe9d2;
+    border:1.5px solid var(--ember); border-radius:11px; padding:11px 26px; cursor:pointer;
+    font-family:inherit; font-size:16px; letter-spacing:.16em; font-weight:bold;
+    box-shadow:0 4px 18px rgba(255,122,60,.35);}
+  #endturn:hover:not(:disabled){filter:brightness(1.22);}
+  #endturn:disabled{opacity:.38; cursor:default;}
+  #hand{display:flex; justify-content:center; gap:13px; min-height:196px; align-items:flex-end;}
+  .card{width:142px; height:196px; border-radius:13px; position:relative; cursor:pointer; flex:none;
+    background:linear-gradient(165deg,#f6ecd4,#e9d9b4 60%,#d9c28e); color:#2c1f10;
+    border:2px solid #8a6d2f; box-shadow:0 9px 22px rgba(0,0,0,.65);
+    transition:transform .16s, box-shadow .16s, filter .16s; padding:9px 10px;}
+  .card:hover{transform:translateY(-22px) rotate(-.6deg); box-shadow:0 20px 34px rgba(0,0,0,.75);}
+  .card.unplayable{filter:grayscale(.75) brightness(.72); cursor:default;}
+  .card.unplayable:hover{transform:none;}
+  .card .cost{position:absolute; top:-9px; left:-9px; width:34px; height:34px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ffe9a8,#e8b34b 55%,#8a5d10); color:#3a2703;
+    display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:17px;
+    border:2px solid #6e4c0c; box-shadow:0 3px 9px rgba(0,0,0,.55); z-index:2;}
+  .card .cname{font-size:15.5px; font-weight:bold; letter-spacing:.03em; text-align:center;
+    padding:1px 4px 5px 14px; line-height:1.15; min-height:36px;
+    display:flex; align-items:center; justify-content:center;}
+  .card .cart{height:62px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+    font-size:40px; border:1.5px solid rgba(90,64,20,.55); margin-bottom:6px;
+    text-shadow:0 3px 8px rgba(0,0,0,.45);}
+  .card .ctype{text-align:center; font-size:9.5px; letter-spacing:.3em; text-transform:uppercase;
+    color:#7a5c22; margin-bottom:4px;}
+  .card .ctext{font-size:12.8px; line-height:1.38; text-align:center; padding:0 2px;}
+  .card .key{position:absolute; bottom:6px; right:9px; font-size:10px; color:#97804e;
+    border:1px solid #b39b5e; border-radius:4px; padding:0 5px;}
+  .card.rare{border-color:#7a4fd0; box-shadow:0 9px 22px rgba(122,79,208,.5);}
+  .card.rare .ctype{color:#7a4fd0;}
+  /* ---------- floaters / overlays ---------- */
+  .floater{position:fixed; font-weight:bold; font-size:27px; pointer-events:none; z-index:40;
+    text-shadow:0 2px 6px #000; animation:floatup 1.15s ease-out forwards;}
+  @keyframes floatup{0%{opacity:0; transform:translateY(8px) scale(.8)}
+    18%{opacity:1; transform:translateY(0) scale(1.12)}
+    100%{opacity:0; transform:translateY(-56px) scale(1)}}
+  .overlay{position:fixed; inset:0; z-index:50; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:30px;
+    background:radial-gradient(900px 560px at 50% 42%, rgba(90,36,18,.55), rgba(8,5,12,.93) 75%);}
+  .overlay.hidden{display:none;}
+  .overlay h1{font-size:74px; letter-spacing:.22em; color:var(--gold); font-weight:bold;
+    text-shadow:0 0 42px rgba(255,122,60,.65), 0 4px 0 #5c3405; margin-left:.22em;}
+  .overlay h2{font-size:15px; letter-spacing:.5em; color:var(--ember); margin:8px 0 20px .5em;
+    text-transform:uppercase; font-weight:normal;}
+  .overlay p{max-width:640px; font-size:16.5px; line-height:1.65; color:#e8dbc0;}
+  .overlay .rules{display:flex; gap:14px; margin:24px 0 6px; flex-wrap:wrap; justify-content:center;}
+  .rulebox{background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:13px 17px; width:196px; font-size:13.5px; line-height:1.55; color:var(--dim);}
+  .rulebox b{display:block; color:var(--gold); font-size:14px; letter-spacing:.12em; margin-bottom:5px;}
+  .bigbtn{margin-top:26px; background:linear-gradient(160deg,#c24e16,#7a2c07); color:#ffedd6;
+    border:2px solid var(--ember); border-radius:13px; padding:15px 46px; cursor:pointer;
+    font-family:inherit; font-size:19px; letter-spacing:.22em; font-weight:bold;
+    box-shadow:0 6px 28px rgba(255,122,60,.45);}
+  .bigbtn:hover{filter:brightness(1.25); transform:translateY(-1px);}
+  .overlay .keys{margin-top:18px; font-size:12.5px; color:var(--dim); letter-spacing:.1em;}
+  #endscore{font-size:21px; color:var(--gold); margin-top:14px; letter-spacing:.14em;}
+  #status{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);}
+  @media (max-width:900px){
+    .portrait{width:72px;height:72px;font-size:36px;} .hpbar{width:190px;} .finfo{min-width:190px;}
+    .card{width:112px;height:162px;} .card .cart{height:44px;font-size:29px;}
+    .overlay h1{font-size:44px;} #intent{display:none;}
+  }
+</style>
+</head>
+<body>
+<canvas id="embers"></canvas>
+<div id="stage">
+  <div id="topbar">
+    <div id="brand">EMBERFALL<small>A DUELLING CARD GAME</small></div>
+    <div id="topright">
+      <span>ROUND <b id="round">1</b></span>
+      <span>SCORE <b id="score">0</b></span>
+      <span>BEST <b id="best">0</b></span>
+      <button class="iconbtn" id="soundbtn" title="Toggle sound">♪ Sound on</button>
+      <button class="iconbtn" id="restartbtn" title="Restart the duel (R)">↻ Restart</button>
+    </div>
+  </div>
+
+  <div id="arena">
+    <div class="fighter enemy">
+      <div class="portrait" id="enemyportrait">🛡️</div>
+      <div class="finfo">
+        <div class="fname">THE CINDER WARDEN</div>
+        <div class="ftitle">Keeper of the Ashen Gate</div>
+        <div class="hpbar"><div class="hpfill" id="enemyhp"></div><div class="hptext" id="enemyhptext"></div></div>
+        <div class="statusrow" id="enemystatus"></div>
+      </div>
+      <div id="intent"><div class="ilabel">⚠ WARDEN'S INTENT</div><div class="itext" id="intenttext"></div></div>
+      <div id="enemyhand" title="The Warden's hand"></div>
+    </div>
+
+    <div>
+      <div id="midline"><div class="rule"></div><div id="turnlabel">Your turn</div><div class="rule"></div></div>
+      <div id="log">The gate groans open. Embers rise.</div>
+    </div>
+
+    <div class="fighter hero">
+      <div class="finfo" style="text-align:right">
+        <div class="fname">YOU, THE EMBERKNIGHT</div>
+        <div class="ftitle">Last of the Lantern Order</div>
+        <div class="hpbar" style="margin-left:auto"><div class="hpfill" id="herohp"></div><div class="hptext" id="herohptext"></div></div>
+        <div class="statusrow" id="herostatus" style="justify-content:flex-end"></div>
+      </div>
+      <div class="portrait" id="heroportrait">⚔️</div>
+    </div>
+  </div>
+
+  <div id="handzone">
+    <div id="controls">
+      <div id="energy"><span>ENERGY</span><span id="orbs"></span></div>
+      <div id="piles">
+        <span>🂠 Deck <b id="deckn">0</b></span>
+        <span>🗑 Discard <b id="discardn">0</b></span>
+        <span>✦ Exhaust <b id="exhaustn">0</b></span>
+      </div>
+      <button id="endturn">END TURN ▸</button>
+    </div>
+    <div id="hand"></div>
+  </div>
+</div>
+
+<div class="overlay" id="title">
+  <h1>EMBERFALL</h1>
+  <h2>Outplay the Cinder Warden</h2>
+  <p>The Ashen Gate will not open for the meek. You have a deck of ember-forged cards,
+     three energy a turn, and one very patient Warden who always tells you what he will do next.
+     Read his intent. Spend wisely. Burn him down before he burns you.</p>
+  <div class="rules">
+    <div class="rulebox"><b>⚡ PLAY CARDS</b>Click a card (or press 1–7) to play it. Energy refills each turn; unspent cards are discarded.</div>
+    <div class="rulebox"><b>⚠ READ INTENT</b>The Warden telegraphs his move. Block the big hits, strike when he guards or gathers strength.</div>
+    <div class="rulebox"><b>🔥 STACK STATUS</b>Burn and venom tick every turn and ignore block. Strength makes every hit heavier — his and yours.</div>
+  </div>
+  <button class="bigbtn" id="startbtn">BEGIN THE DUEL</button>
+  <div class="keys">Keys: 1–7 play card · Space end turn · R restart · M mute</div>
+</div>
+
+<div class="overlay hidden" id="end">
+  <h1 id="endtitle">VICTORY</h1>
+  <h2 id="endsub">The gate stands open</h2>
+  <p id="endtext"></p>
+  <div id="endscore"></div>
+  <button class="bigbtn" id="againbtn">DUEL AGAIN</button>
+  <div class="keys">Press R to restart at any time</div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
